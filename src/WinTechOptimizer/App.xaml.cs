@@ -7,6 +7,8 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        SystemCommandHelper.Backup = BackupService.Instance;
+
         // Support CLI silent mode: WinTechOptimizer.exe --apply profile.json
         for (int i = 0; i < e.Args.Length - 1; i++)
         {

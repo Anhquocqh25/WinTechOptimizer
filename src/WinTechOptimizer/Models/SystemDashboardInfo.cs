@@ -9,8 +9,11 @@ public sealed class SystemDashboardInfo
     public string RamTotal { get; set; } = "Unknown";
     public string GpuName { get; set; } = "Unknown";
     public string Motherboard { get; set; } = "Unknown";
+    public string SystemDriveLetter { get; set; } = "C";
     public string SystemDriveSummary { get; set; } = "Unknown";
     public double DriveCUsedPercent { get; set; }
+    public string InstallationsSummary { get; set; } = string.Empty;
+    public bool IsMultiBoot { get; set; }
     public string PhysicalDisksSummary { get; set; } = "Unknown";
     public string DefenderStatus { get; set; } = "Unknown";
     public string WindowsUpdateStatus { get; set; } = "Unknown";

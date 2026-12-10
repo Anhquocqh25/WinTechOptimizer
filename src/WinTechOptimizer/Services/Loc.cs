@@ -52,6 +52,30 @@ public sealed class Loc : INotifyPropertyChanged
     public string PresetMax => T("Tối đa / Siêu nhẹ", "Maximum / Lite");
     public string PresetClear => T("Bỏ chọn hết", "Clear All");
 
+    public string CustomPresetLabel => T("Preset tùy chỉnh:", "Custom Preset:");
+    public string BtnSavePreset => T("Lưu mới", "Save New");
+    public string BtnUpdatePreset => T("Cập nhật", "Update");
+    public string BtnDeletePreset => T("Xóa", "Delete");
+
+    public string AppxScopeLabel => T("Phạm vi gỡ AppX:", "Removal Scope:");
+    public string AppxScopeCurrentUser => T("Chỉ User hiện tại (An toàn)", "Current User Only (Safe)");
+    public string AppxScopeAllUsers => T("Tất cả Users & Provisioned", "All Users & Provisioned");
+
+    public string DnsAdaptersTitle => T("Chọn Card mạng để áp dụng DNS:", "Select Network Adapters for DNS:");
+    public string BtnRefreshAdapters => T("Làm mới Card mạng", "Refresh Adapters");
+    public string BtnRestoreDns => T("Hoàn tác DNS gốc", "Restore Original DNS");
+
+    public string UnattendCreateUserLabel => T("Tạo tài khoản Local Admin", "Create Local Admin Account");
+    public string UnattendPasswordLabel => T("Mật khẩu Local (để trống nếu chọn cho phép trống):", "Local Password:");
+    public string UnattendAllowEmptyPwdLabel => T("Cho phép mật khẩu trống (AllowEmptyPassword)", "Allow empty password");
+    public string UnattendAutoLogonLabel => T("Tự động đăng nhập 1 lần khi vào Win (AutoLogon)", "Enable AutoLogon (requires Local Account)");
+    public string UnattendBitLockerLabel => T("Tắt tự động mã hóa BitLocker Device Encryption", "Disable BitLocker Auto-Encryption");
+
+    public string BadgeSync => T("Sync", "Sync");
+    public string BadgeSearch => T("Search", "Search");
+    public string BadgeInUse => T("Đang chạy", "In Use");
+    public string ChangelogButton => T("Nhật ký phiên bản", "Changelog");
+
     public string LangSwitch => IsVietnamese ? "EN" : "VI";
 
     public event PropertyChangedEventHandler? PropertyChanged;

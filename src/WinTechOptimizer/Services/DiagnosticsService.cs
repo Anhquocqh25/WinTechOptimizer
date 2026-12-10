@@ -8,6 +8,10 @@ public sealed class DiagnosticsReport
     public string LicenseStatus { get; set; } = "Unknown";
     public string BatteryHealth { get; set; } = "N/A (Desktop / No Battery)";
     public string DiskHealthSummary { get; set; } = "Unknown";
+    public string DefenderStatus { get; set; } = "Unknown";
+    public string SystemDriveLetter { get; set; } = "C";
+    public bool IsMultiBoot { get; set; }
+    public string InstallationsSummary { get; set; } = string.Empty;
     public int MissingDriverCount { get; set; }
     public List<string> ProblemDevices { get; set; } = [];
 }
@@ -17,6 +21,22 @@ public static class DiagnosticsService
     public static DiagnosticsReport RunDiagnostics()
     {
         var report = new DiagnosticsReport();
+
+        try
+        {
+            var caps = SystemCommandHelper.Environment.GetSystemCapabilities();
+            report.SystemDriveLetter = caps.SystemDriveLetter;
+            report.IsMultiBoot = caps.Installations.Count > 1;
+            report.InstallationsSummary = string.Join(", ", caps.Installations.Select(i =>
+                i.IsCurrentOs ? $"{i.DriveLetter}:\\Windows (Active)" : $"{i.DriveLetter}:\\Windows"));
+        }
+        catch { }
+
+        try
+        {
+            report.DefenderStatus = DefenderStatusService.GetCurrentStatus().Summary;
+        }
+        catch { }
 
         // 1. Missing / Problem Drivers
         try
@@ -35,7 +55,7 @@ public static class DiagnosticsService
         // 2. Windows Activation Status
         try
         {
-            var (_, output, _) = SystemCommandHelper.RunPowerShell(@"
+            var res = SystemCommandHelper.RunPowerShellResult(@"
 $lic = Get-CimInstance SoftwareLicensingProduct -Filter ""ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL"" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($lic) {
     switch ($lic.LicenseStatus) {
@@ -45,17 +65,18 @@ if ($lic) {
         default { ""Status $($lic.LicenseStatus)"" }
     }
 } else { 'Not Activated' }
-", 15_000);
-            if (!string.IsNullOrWhiteSpace(output)) report.LicenseStatus = output.Trim();
+", timeoutMs: 15_000);
+            if (!string.IsNullOrWhiteSpace(res.Output)) report.LicenseStatus = res.Output.Trim();
         }
         catch { }
 
         // 3. Physical Disk Health (SMART / Get-PhysicalDisk)
         try
         {
-            var (_, json, _) = SystemCommandHelper.RunPowerShell(@"
+            var res = SystemCommandHelper.RunPowerShellResult(@"
 Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus, OperationalStatus | ConvertTo-Json -Compress
-", 15_000);
+", timeoutMs: 15_000);
+            var json = res.Output;
             if (!string.IsNullOrWhiteSpace(json))
             {
                 using var doc = JsonDocument.Parse(json);
@@ -78,15 +99,15 @@ Get-PhysicalDisk | Select-Object FriendlyName, MediaType, HealthStatus, Operatio
         // 4. Battery Health (Laptops)
         try
         {
-            var (_, batOut, _) = SystemCommandHelper.RunPowerShell(@"
+            var res = SystemCommandHelper.RunPowerShellResult(@"
 $bat = Get-CimInstance -Namespace root\wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue | Select-Object -First 1
 $full = Get-CimInstance -Namespace root\wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($bat -and $full -and $bat.DesignedCapacity -gt 0) {
     $pct = [math]::Round(($full.FullChargedCapacity / $bat.DesignedCapacity) * 100, 1)
     ""$pct% ($($full.FullChargedCapacity) / $($bat.DesignedCapacity) mWh)""
 } else { 'N/A (Desktop / No Battery)' }
-", 10_000);
-            if (!string.IsNullOrWhiteSpace(batOut)) report.BatteryHealth = batOut.Trim();
+", timeoutMs: 10_000);
+            if (!string.IsNullOrWhiteSpace(res.Output)) report.BatteryHealth = res.Output.Trim();
         }
         catch { }
 

@@ -1,26 +1,140 @@
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Security;
 using System.Text;
 
 namespace WinTechOptimizer.Services;
 
-public sealed class UnattendOptions
+public sealed class UnattendOptions : INotifyPropertyChanged
 {
-    public bool BypassTpmAndRequirements { get; set; } = true;
-    public bool BypassMicrosoftAccount { get; set; } = true;
-    public bool DisableBitLockerAutoEncrypt { get; set; } = true;
-    public bool CreateLocalUser { get; set; } = true;
-    public string LocalUsername { get; set; } = "Admin";
-    public string TimeZone { get; set; } = "SE Asia Standard Time";
-    public bool AutoRunOptimizerOnFirstBoot { get; set; } = true;
+    private bool _bypassTpmAndRequirements = true;
+    private bool _bypassMicrosoftAccount = true;
+    private bool _disableBitLockerAutoEncrypt = true;
+    private bool _createLocalUser = true;
+    private string _localUsername = "Admin";
+    private string _localPassword = string.Empty;
+    private bool _allowEmptyPassword = false;
+    private bool _enableAutoLogon = false;
+    private string _timeZone = "SE Asia Standard Time";
+    private bool _autoRunOptimizerOnFirstBoot = true;
+
+    public bool BypassTpmAndRequirements
+    {
+        get => _bypassTpmAndRequirements;
+        set => SetField(ref _bypassTpmAndRequirements, value);
+    }
+
+    public bool BypassMicrosoftAccount
+    {
+        get => _bypassMicrosoftAccount;
+        set => SetField(ref _bypassMicrosoftAccount, value);
+    }
+
+    public bool DisableBitLockerAutoEncrypt
+    {
+        get => _disableBitLockerAutoEncrypt;
+        set => SetField(ref _disableBitLockerAutoEncrypt, value);
+    }
+
+    public bool CreateLocalUser
+    {
+        get => _createLocalUser;
+        set => SetField(ref _createLocalUser, value);
+    }
+
+    public string LocalUsername
+    {
+        get => _localUsername;
+        set => SetField(ref _localUsername, value);
+    }
+
+    public string LocalPassword
+    {
+        get => _localPassword;
+        set => SetField(ref _localPassword, value);
+    }
+
+    public bool AllowEmptyPassword
+    {
+        get => _allowEmptyPassword;
+        set => SetField(ref _allowEmptyPassword, value);
+    }
+
+    public bool EnableAutoLogon
+    {
+        get => _enableAutoLogon;
+        set => SetField(ref _enableAutoLogon, value);
+    }
+
+    public string TimeZone
+    {
+        get => _timeZone;
+        set => SetField(ref _timeZone, value);
+    }
+
+    public bool AutoRunOptimizerOnFirstBoot
+    {
+        get => _autoRunOptimizerOnFirstBoot;
+        set => SetField(ref _autoRunOptimizerOnFirstBoot, value);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+            return false;
+
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        return true;
+    }
 }
 
 public static class UnattendGeneratorService
 {
+    public static (bool IsValid, string ErrorMessage) ValidateOptions(UnattendOptions opt)
+    {
+        ArgumentNullException.ThrowIfNull(opt);
+
+        if (opt.EnableAutoLogon && !opt.CreateLocalUser)
+        {
+            return (false, Loc.Instance.IsVietnamese
+                ? "Tùy chọn AutoLogon yêu cầu bật 'Tạo tài khoản Local'."
+                : "EnableAutoLogon requires 'CreateLocalUser' to be enabled.");
+        }
+
+        if (opt.CreateLocalUser)
+        {
+            if (string.IsNullOrWhiteSpace(opt.LocalUsername))
+            {
+                return (false, Loc.Instance.IsVietnamese
+                    ? "Tên tài khoản Local không được để trống."
+                    : "Local username cannot be empty.");
+            }
+
+            if (string.IsNullOrEmpty(opt.LocalPassword) && !opt.AllowEmptyPassword)
+            {
+                return (false, Loc.Instance.IsVietnamese
+                    ? "Vui lòng nhập mật khẩu cho tài khoản Local hoặc bật tùy chọn 'Cho phép mật khẩu trống'."
+                    : "Please enter a password for the local user or explicitly enable 'Allow empty password'.");
+            }
+        }
+
+        return (true, string.Empty);
+    }
+
     public static string GenerateXml(UnattendOptions opt)
     {
+        ArgumentNullException.ThrowIfNull(opt);
+
         var safeUser = SecurityElement.Escape(string.IsNullOrWhiteSpace(opt.LocalUsername) ? "Admin" : opt.LocalUsername.Trim());
-        var safeTz = SecurityElement.Escape(opt.TimeZone);
+        var rawPassword = opt.AllowEmptyPassword && string.IsNullOrEmpty(opt.LocalPassword)
+            ? string.Empty
+            : (opt.LocalPassword ?? string.Empty);
+        var safePassword = SecurityElement.Escape(rawPassword);
+        var safeTz = SecurityElement.Escape(string.IsNullOrWhiteSpace(opt.TimeZone) ? "SE Asia Standard Time" : opt.TimeZone.Trim());
 
         var winPeCmds = new List<string>();
         if (opt.BypassTpmAndRequirements)
@@ -97,16 +211,20 @@ public static class UnattendGeneratorService
             sb.AppendLine("          <LocalAccount wcm:action=\"add\" xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\">");
             sb.AppendLine($"            <Name>{safeUser}</Name>");
             sb.AppendLine("            <Group>Administrators</Group>");
-            sb.AppendLine("            <Password><Value></Value><PlainText>true</PlainText></Password>");
+            sb.AppendLine($"            <Password><Value>{safePassword}</Value><PlainText>true</PlainText></Password>");
             sb.AppendLine("          </LocalAccount>");
             sb.AppendLine("        </LocalAccounts>");
             sb.AppendLine("      </UserAccounts>");
-            sb.AppendLine("      <AutoLogon>");
-            sb.AppendLine($"        <Username>{safeUser}</Username>");
-            sb.AppendLine("        <Enabled>true</Enabled>");
-            sb.AppendLine("        <LogonCount>1</LogonCount>");
-            sb.AppendLine("        <Password><Value></Value><PlainText>true</PlainText></Password>");
-            sb.AppendLine("      </AutoLogon>");
+
+            if (opt.EnableAutoLogon)
+            {
+                sb.AppendLine("      <AutoLogon>");
+                sb.AppendLine($"        <Username>{safeUser}</Username>");
+                sb.AppendLine("        <Enabled>true</Enabled>");
+                sb.AppendLine("        <LogonCount>1</LogonCount>");
+                sb.AppendLine($"        <Password><Value>{safePassword}</Value><PlainText>true</PlainText></Password>");
+                sb.AppendLine("      </AutoLogon>");
+            }
         }
 
         if (opt.AutoRunOptimizerOnFirstBoot)
@@ -129,6 +247,10 @@ public static class UnattendGeneratorService
 
     public static void SaveToFile(string path, UnattendOptions opt)
     {
+        var (isValid, error) = ValidateOptions(opt);
+        if (!isValid)
+            throw new InvalidOperationException(error);
+
         File.WriteAllText(path, GenerateXml(opt), new UTF8Encoding(false));
     }
 }

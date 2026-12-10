@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 using WinTechOptimizer.Models;
 using WinTechOptimizer.Services;
 using WinTechOptimizer.ViewModels;
+using WinTechOptimizer.Views;
 
 namespace WinTechOptimizer;
 
@@ -38,7 +38,9 @@ public partial class MainWindow : Window
         foreach (var nav in navButtons)
             nav.Style = ReferenceEquals(nav, btn) ? activeStyle : normalStyle;
 
-        if (tag == "5" && VM.AppxPackages.Count == 0) await VM.ScanAppxAsync();
+        if (tag == "1") VM.RefreshWatchedSoftwareStatus();
+        else if (tag == "4" && VM.NetworkAdapters.Count == 0) await VM.RefreshNetworkAdaptersAsync();
+        else if (tag == "5" && VM.AppxPackages.Count == 0) await VM.ScanAppxAsync();
         else if (tag == "6" && VM.StartupEntries.Count == 0) await VM.ScanStartupAsync();
         else if (tag == "7" && VM.AllScheduledTasks.Count == 0) await VM.ScanScheduledTasksAsync();
         else if (tag == "8" && VM.AllServices.Count == 0) await VM.ScanServicesAsync();
@@ -70,7 +72,37 @@ public partial class MainWindow : Window
             "Max" => PresetProfile.MaximumLite,
             _ => null
         };
+        VM.SelectedCustomPreset = null;
         VM.SelectPreset(preset);
+    }
+
+    private void CustomPreset_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (VM.SelectedCustomPreset is { } preset)
+            VM.ApplyCustomPreset(preset);
+    }
+
+    private void SaveCustomPreset_Click(object sender, RoutedEventArgs e)
+    {
+        int count = VM.AllTweaks.Count(t => t.IsSelected);
+        var dlg = new PresetEditorDialog("Custom Preset", count) { Owner = this };
+        if (dlg.ShowDialog() == true)
+            VM.SaveCustomPreset(dlg.PresetName);
+    }
+
+    private void UpdateCustomPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedCustomPreset is not { } preset) return;
+        int count = VM.AllTweaks.Count(t => t.IsSelected);
+        var dlg = new PresetEditorDialog(preset.Name, count) { Owner = this };
+        if (dlg.ShowDialog() == true)
+            VM.UpdateCustomPreset(preset, dlg.PresetName);
+    }
+
+    private void DeleteCustomPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (VM.SelectedCustomPreset is { } preset)
+            VM.DeleteCustomPreset(preset);
     }
 
     private async void ApplySelected_Click(object sender, RoutedEventArgs e) => await VM.ApplySelectedTweaksAsync();
@@ -79,7 +111,14 @@ public partial class MainWindow : Window
     private async void ToggleSwitchTweak_Click(object sender, RoutedEventArgs e)
     {
         if (sender is CheckBox { Tag: TweakItem item })
+        {
+            if (VM.IsBusy)
+            {
+                item.RefreshState();
+                return;
+            }
             await VM.ToggleSingleTweakAsync(item, !item.IsApplied);
+        }
     }
 
     private async void ScanAppx_Click(object sender, RoutedEventArgs e) => await VM.ScanAppxAsync();
@@ -125,76 +164,42 @@ public partial class MainWindow : Window
 
     private void UnattendOption_Click(object sender, RoutedEventArgs e) => VM.RefreshUnattendPreview();
     private void UnattendText_Changed(object sender, TextChangedEventArgs e) => VM.RefreshUnattendPreview();
-    private void ExportUnattend_Click(object sender, RoutedEventArgs e)
+    private void UnattendPassword_Changed(object sender, RoutedEventArgs e)
     {
-        var dlg = new SaveFileDialog { Filter = "Unattend XML (autounattend.xml)|autounattend.xml", FileName = "autounattend.xml" };
-        if (dlg.ShowDialog() == true)
+        if (sender is PasswordBox pb)
         {
-            UnattendGeneratorService.SaveToFile(dlg.FileName, VM.Unattend);
-            VM.AppendLog($"Saved autounattend.xml to {dlg.FileName}");
-            MessageBox.Show(VM.L.T("Đã xuất autounattend.xml! Hãy chép file này vào thư mục gốc USB cài Windows.", "Exported autounattend.xml! Copy it to your Windows installation USB root."), "WinTech Optimizer", MessageBoxButton.OK, MessageBoxImage.Information);
+            VM.Unattend.LocalPassword = pb.Password;
+            VM.RefreshUnattendPreview();
         }
     }
 
+    private void ExportUnattend_Click(object sender, RoutedEventArgs e) => VM.ExportUnattend();
+
+    private async void RefreshAdapters_Click(object sender, RoutedEventArgs e) => await VM.RefreshNetworkAdaptersAsync();
+
     private async void SetDns_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string tag }) return;
-        var (p, s, label) = tag switch
-        {
-            "CF" => ("1.1.1.1", "1.0.0.1", "Cloudflare"),
-            "GG" => ("8.8.8.8", "8.8.4.4", "Google"),
-            "AG" => ("94.140.14.14", "94.140.15.15", "AdGuard"),
-            _ => ("", "", "DHCP Default")
-        };
-        VM.IsBusy = true;
-        var (_, msg) = await Task.Run(() => DnsService.SetDnsForActiveAdapters(p, s, label));
-        VM.AppendLog(msg);
-        VM.StatusText = msg;
-        VM.IsBusy = false;
+        if (sender is Button { Tag: string tag })
+            await VM.SetDnsForSelectedAdaptersAsync(tag);
     }
 
-    private async void ToolSfc_Click(object sender, RoutedEventArgs e)
-    {
-        VM.IsBusy = true;
-        VM.StatusText = "Running SFC /SCANNOW...";
-        var (code, outText) = await Task.Run(QuickToolsService.RunSfcScan);
-        VM.AppendLog($"SFC exit {code}: {outText}");
-        VM.StatusText = "SFC finished.";
-        VM.IsBusy = false;
-    }
+    private async void RestoreDns_Click(object sender, RoutedEventArgs e) => await VM.RestoreOriginalDnsAsync();
+    private async void ToolSfc_Click(object sender, RoutedEventArgs e) => await VM.RunSfcScanAsync();
+    private async void ToolDism_Click(object sender, RoutedEventArgs e) => await VM.RunDismRestoreHealthAsync();
+    private async void ToolBackup_Click(object sender, RoutedEventArgs e) => await VM.RunManualBackupAsync();
 
-    private async void ToolDism_Click(object sender, RoutedEventArgs e)
-    {
-        VM.IsBusy = true;
-        VM.StatusText = "Running DISM /RestoreHealth...";
-        var (code, outText) = await Task.Run(QuickToolsService.RunDismRestoreHealth);
-        VM.AppendLog($"DISM exit {code}: {outText}");
-        VM.StatusText = "DISM finished.";
-        VM.IsBusy = false;
-    }
-
-    private async void ToolNetReset_Click(object sender, RoutedEventArgs e)
-    {
-        VM.IsBusy = true;
-        var res = await Task.Run(QuickToolsService.ResetNetwork);
-        VM.AppendLog($"Network Reset: {res}");
-        VM.StatusText = "Network Reset completed.";
-        VM.IsBusy = false;
-    }
-
-    private async void ToolBackup_Click(object sender, RoutedEventArgs e)
-    {
-        VM.IsBusy = true;
-        var (_, msg) = await Task.Run(BackupService.CreateBackupBeforeOptimize);
-        VM.AppendLog(msg);
-        VM.StatusText = "Backup completed.";
-        VM.IsBusy = false;
-    }
+    private async void ToolNetReset_Click(object sender, RoutedEventArgs e) => await VM.RunNetResetAsync();
 
     private void LaunchTool_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string cmd })
             QuickToolsService.LaunchTool(cmd);
+    }
+
+    private void OpenChangelog_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new ChangelogWindow { Owner = this };
+        win.ShowDialog();
     }
 
     private void ExportBtn_Click(object sender, RoutedEventArgs e) => VM.ExportConfig();

@@ -1,7 +1,21 @@
 {
   "7z-x64.exe": "/S",
   "WinRAR.exe": "/S",
-  "EVKey.exe": "/VERYSILENT /NORESTART",
+  "EVKey.exe": {
+    "silentArgs": "/VERYSILENT /NORESTART",
+    "interactive": false
+  },
   "Unikey.exe": "/S",
-  "OfficeSetup.exe": "/configure configuration.xml"
+  "OfficeSetup.exe": {
+    "silentArgs": "/configure configuration.xml",
+    "interactive": false
+  },
+  "VC_redist.x64.exe": {
+    "silentArgs": "/install /quiet /norestart",
+    "interactive": false
+  },
+  "VC_redist.x86.exe": {
+    "silentArgs": "/install /quiet /norestart",
+    "interactive": false
+  }
 }

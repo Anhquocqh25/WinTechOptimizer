@@ -4,8 +4,24 @@ using WinTechOptimizer.Models;
 
 namespace WinTechOptimizer.Services;
 
-public static class InstallerService
+public sealed class InstallerService
 {
+    private sealed record ManifestEntry(string SilentArgs, bool Interactive);
+
+    private readonly ICommandRunner _commandRunner;
+    private readonly ISystemEnvironment _env;
+
+    public InstallerService()
+        : this(null, null)
+    {
+    }
+
+    public InstallerService(ICommandRunner? commandRunner = null, ISystemEnvironment? environment = null)
+    {
+        _commandRunner = commandRunner ?? SystemCommandHelper.CommandRunner;
+        _env = environment ?? SystemCommandHelper.Environment;
+    }
+
     public static List<AppInstallItem> BuildOnlineCatalog()
     {
         return
@@ -49,25 +65,43 @@ public static class InstallerService
         ];
     }
 
-    public static List<AppInstallItem> ScanLocalFolder()
+    public static List<AppInstallItem> ScanLocalFolder() =>
+        new InstallerService().ScanLocal();
+
+    public static (bool Success, string Message) InstallOfflineNetworkDrivers()
+    {
+        var res = new InstallerService().InstallOfflineNetworkDriversInternalAsync().GetAwaiter().GetResult();
+        return (res.IsSuccessOrReboot, res.Message);
+    }
+
+    public static Task<OperationResult> InstallOfflineNetworkDriversAsync(
+        IProgress<ProcessProgressUpdate>? progress = null,
+        bool unattendedCliMode = false,
+        CancellationToken ct = default) =>
+        new InstallerService().InstallOfflineNetworkDriversInternalAsync(progress, unattendedCliMode, ct);
+
+    public static (bool Success, string Message) InstallItem(AppInstallItem item)
+    {
+        var res = new InstallerService().InstallItemInternalAsync(item).GetAwaiter().GetResult();
+        return (res.IsSuccessOrReboot, res.Message);
+    }
+
+    public static Task<OperationResult> InstallItemAsync(
+        AppInstallItem item,
+        IProgress<ProcessProgressUpdate>? progress = null,
+        bool unattendedCliMode = false,
+        CancellationToken ct = default) =>
+        new InstallerService().InstallItemInternalAsync(item, progress, unattendedCliMode, ct);
+
+    public List<AppInstallItem> ScanLocal()
     {
         var list = new List<AppInstallItem>();
-        var baseDir = AppContext.BaseDirectory;
+        var baseDir = _env.GetAppBaseDirectory();
         var appsDir = Path.Combine(baseDir, "Apps");
         var driversDir = Path.Combine(baseDir, "Drivers");
         var netDriversDir = Path.Combine(driversDir, "Network");
 
-        Dictionary<string, string> customArgs = [];
-        var manifestPath = Path.Combine(appsDir, "apps_manifest.json");
-        if (File.Exists(manifestPath))
-        {
-            try
-            {
-                var json = File.ReadAllText(manifestPath);
-                customArgs = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
-            }
-            catch { }
-        }
+        var manifest = LoadManifest(appsDir);
 
         if (Directory.Exists(appsDir))
         {
@@ -76,10 +110,28 @@ public static class InstallerService
             {
                 var fileName = Path.GetFileName(file);
                 var isMsi = file.EndsWith(".msi", StringComparison.OrdinalIgnoreCase);
-                var args = customArgs.TryGetValue(fileName, out var cArgs)
-                    ? cArgs
-                    : (isMsi ? "/qn /norestart" : "/S");
+                var entry = FindManifestEntry(manifest, appsDir, file);
 
+                bool hasKnownSilent;
+                string args;
+                if (entry is not null)
+                {
+                    hasKnownSilent = !entry.Interactive;
+                    args = entry.SilentArgs;
+                }
+                else if (isMsi)
+                {
+                    hasKnownSilent = true;
+                    args = "/qn /norestart";
+                }
+                else
+                {
+                    // Unknown .exe without manifest entry: NEVER guess /S; run interactively
+                    hasKnownSilent = false;
+                    args = string.Empty;
+                }
+
+                var modeLabel = hasKnownSilent ? args : "Interactive UI";
                 list.Add(new AppInstallItem
                 {
                     Id = $"local_app_{fileName}",
@@ -88,8 +140,9 @@ public static class InstallerService
                     SourceType = InstallSourceType.LocalFile,
                     LocalPath = file,
                     SilentArgs = args,
-                    DescriptionVi = $"Cài offline từ USB: {fileName} ({args})",
-                    DescriptionEn = $"Offline USB installer: {fileName} ({args})"
+                    HasKnownSilentArgs = hasKnownSilent,
+                    DescriptionVi = $"Cài offline từ USB: {fileName} ({modeLabel})",
+                    DescriptionEn = $"Offline USB installer: {fileName} ({modeLabel})"
                 });
             }
         }
@@ -106,6 +159,7 @@ public static class InstallerService
                     Category = "Local USB (Network)",
                     SourceType = InstallSourceType.LocalDriverInf,
                     LocalPath = netDriversDir,
+                    HasKnownSilentArgs = true,
                     DescriptionVi = "Nạp ngay Driver LAN & Wi-Fi offline khi máy mới cài Win chưa có mạng",
                     DescriptionEn = "Installs offline LAN & Wi-Fi .inf drivers"
                 });
@@ -124,6 +178,7 @@ public static class InstallerService
                     Category = "Local USB (Drivers)",
                     SourceType = InstallSourceType.LocalDriverInf,
                     LocalPath = driversDir,
+                    HasKnownSilentArgs = true,
                     DescriptionVi = "Tự động nạp toàn bộ driver .inf qua pnputil /add-driver /subdirs /install",
                     DescriptionEn = "Installs all .inf drivers in Drivers/ via pnputil"
                 });
@@ -132,6 +187,10 @@ public static class InstallerService
             foreach (var file in Directory.EnumerateFiles(driversDir, "*.exe", SearchOption.AllDirectories))
             {
                 var fileName = Path.GetFileName(file);
+                var entry = FindManifestEntry(manifest, driversDir, file);
+                bool hasKnownSilent = entry is not null && !entry.Interactive;
+                string args = entry?.SilentArgs ?? string.Empty;
+
                 list.Add(new AppInstallItem
                 {
                     Id = $"local_drv_{fileName}",
@@ -139,9 +198,10 @@ public static class InstallerService
                     Category = "Local USB (Drivers)",
                     SourceType = InstallSourceType.LocalFile,
                     LocalPath = file,
-                    SilentArgs = "/S",
-                    DescriptionVi = $"Bộ cài Driver offline: {fileName}",
-                    DescriptionEn = $"Offline Driver package: {fileName}"
+                    SilentArgs = args,
+                    HasKnownSilentArgs = hasKnownSilent,
+                    DescriptionVi = hasKnownSilent ? $"Bộ cài Driver offline: {fileName} ({args})" : $"Bộ cài Driver offline: {fileName} (Interactive UI)",
+                    DescriptionEn = hasKnownSilent ? $"Offline Driver package: {fileName} ({args})" : $"Offline Driver package: {fileName} (Interactive UI)"
                 });
             }
         }
@@ -149,72 +209,336 @@ public static class InstallerService
         return list;
     }
 
-    public static (bool Success, string Message) InstallOfflineNetworkDrivers()
+    public async Task<OperationResult> InstallOfflineNetworkDriversInternalAsync(
+        IProgress<ProcessProgressUpdate>? progress = null,
+        bool unattendedCliMode = false,
+        CancellationToken ct = default)
     {
-        var baseDir = AppContext.BaseDirectory;
+        var baseDir = _env.GetAppBaseDirectory();
+        var appsDir = Path.Combine(baseDir, "Apps");
         var netDir = Path.Combine(baseDir, "Drivers", "Network");
         var drvDir = Path.Combine(baseDir, "Drivers");
+
         var targetDir = Directory.Exists(netDir) && Directory.EnumerateFiles(netDir, "*.*", SearchOption.AllDirectories).Any()
             ? netDir
             : drvDir;
 
         if (!Directory.Exists(targetDir))
-            return (false, "Không tìm thấy thư mục Drivers\\Network\\ hoặc Drivers\\ cạnh file EXE.");
+            return new OperationResult(ExecutionStatus.Failed, "Không tìm thấy thư mục Drivers\\Network\\ hoặc Drivers\\ cạnh file EXE.");
 
         var infFiles = Directory.EnumerateFiles(targetDir, "*.inf", SearchOption.AllDirectories).Any();
         var exeFiles = Directory.EnumerateFiles(targetDir, "*.exe", SearchOption.AllDirectories).ToList();
 
         if (!infFiles && exeFiles.Count == 0)
-            return (false, $"Thư mục {targetDir} đang trống. Hãy chép bộ Driver LAN/Wi-Fi (.inf hoặc 3DPNet.exe) vào Drivers\\Network\\ trên USB.");
+            return new OperationResult(ExecutionStatus.Failed, $"Thư mục {targetDir} đang trống. Hãy chép bộ Driver LAN/Wi-Fi (.inf hoặc bộ cài) vào Drivers\\Network\\ trên USB.");
 
+        var manifest = LoadManifest(appsDir);
         var logs = new List<string>();
+        var statuses = new List<ExecutionStatus>();
+        bool anyLongRunning = false;
+        int lastExitCode = 0;
+
         if (infFiles)
         {
-            var (code, _, err) = SystemCommandHelper.RunProcess("pnputil.exe", $"/add-driver \"{targetDir}\\*.inf\" /subdirs /install", 300_000);
-            logs.Add($"pnputil INF exit {code} {err}".Trim());
+            var res = await _commandRunner.RunAsync(
+                new ProcessRunRequest(
+                    "pnputil.exe",
+                    $"/add-driver \"{targetDir}\\*.inf\" /subdirs /install",
+                    TimeoutMs: null,
+                    WorkingDirectory: targetDir),
+                progress,
+                ct).ConfigureAwait(false);
+
+            if (res.WasLongRunning) anyLongRunning = true;
+            lastExitCode = res.ExitCode;
+            var st = res.ToExecutionStatus();
+            statuses.Add(st);
+            var errText = string.IsNullOrWhiteSpace(res.Error) ? string.Empty : $" ({res.Error})";
+            logs.Add($"pnputil INF exit {res.ExitCode}{errText}".Trim());
         }
+
         foreach (var exe in exeFiles)
         {
-            var (code, _, _) = SystemCommandHelper.RunProcess(exe, "/S", 300_000);
-            logs.Add($"{Path.GetFileName(exe)} exit {code}");
+            var entry = FindManifestEntry(manifest, drvDir, exe) ?? FindManifestEntry(manifest, targetDir, exe);
+            bool hasKnownSilent = entry is not null && !entry.Interactive;
+            string silentArgs = entry?.SilentArgs ?? string.Empty;
+            string? workingDir = Path.GetDirectoryName(exe);
+
+            if (!hasKnownSilent && unattendedCliMode)
+            {
+                statuses.Add(ExecutionStatus.Skipped);
+                logs.Add($"{Path.GetFileName(exe)} skipped (interactive in CLI mode)");
+                continue;
+            }
+
+            var req = hasKnownSilent
+                ? new ProcessRunRequest(exe, silentArgs, TimeoutMs: null, UseShellExecute: false, CreateNoWindow: true, WorkingDirectory: workingDir)
+                : new ProcessRunRequest(exe, silentArgs, TimeoutMs: null, UseShellExecute: true, CreateNoWindow: false, WorkingDirectory: workingDir);
+
+            var res = await _commandRunner.RunAsync(req, progress, ct).ConfigureAwait(false);
+            if (res.WasLongRunning) anyLongRunning = true;
+            lastExitCode = res.ExitCode;
+            statuses.Add(res.ToExecutionStatus());
+            logs.Add($"{Path.GetFileName(exe)} exit {res.ExitCode}");
         }
-        return (true, string.Join(" | ", logs));
+
+        var finalStatus = statuses.Contains(ExecutionStatus.Failed)
+            ? ExecutionStatus.Failed
+            : statuses.Contains(ExecutionStatus.Cancelled)
+                ? ExecutionStatus.Cancelled
+                : statuses.Contains(ExecutionStatus.RebootRequired)
+                    ? ExecutionStatus.RebootRequired
+                    : statuses.Count > 0 && statuses.All(s => s == ExecutionStatus.Skipped)
+                        ? ExecutionStatus.Skipped
+                        : ExecutionStatus.Success;
+
+        return new OperationResult(
+            finalStatus,
+            string.Join(" | ", logs),
+            finalStatus == ExecutionStatus.RebootRequired ? 3010 : (finalStatus == ExecutionStatus.Failed ? lastExitCode : 0),
+            anyLongRunning);
     }
 
-    public static (bool Success, string Message) InstallItem(AppInstallItem item)
+    public async Task<OperationResult> InstallItemInternalAsync(
+        AppInstallItem item,
+        IProgress<ProcessProgressUpdate>? progress = null,
+        bool unattendedCliMode = false,
+        CancellationToken ct = default)
     {
+        OperationResult result;
+
         switch (item.SourceType)
         {
             case InstallSourceType.LocalDriverInf:
             {
-                var (code, output, err) = SystemCommandHelper.RunProcess("pnputil.exe", $"/add-driver \"{item.LocalPath}\\*.inf\" /subdirs /install", 300_000);
-                return code == 0 || code == 3010
-                    ? (true, "Drivers installed successfully.")
-                    : (false, $"pnputil exit {code}: {err} {output}");
+                if (string.IsNullOrWhiteSpace(item.LocalPath))
+                {
+                    result = new OperationResult(ExecutionStatus.Failed, "Missing driver folder path.", -1);
+                    break;
+                }
+
+                var res = await _commandRunner.RunAsync(
+                    new ProcessRunRequest(
+                        "pnputil.exe",
+                        $"/add-driver \"{item.LocalPath}\\*.inf\" /subdirs /install",
+                        TimeoutMs: null,
+                        WorkingDirectory: item.LocalPath),
+                    progress,
+                    ct).ConfigureAwait(false);
+
+                var status = res.ToExecutionStatus();
+                result = new OperationResult(
+                    status,
+                    status switch
+                    {
+                        ExecutionStatus.Success => "Drivers installed successfully.",
+                        ExecutionStatus.RebootRequired => "Drivers installed (reboot required).",
+                        ExecutionStatus.Cancelled => "Driver installation cancelled.",
+                        _ => $"pnputil exit {res.ExitCode}: {res.Error} {res.Output}".Trim()
+                    },
+                    res.ExitCode,
+                    res.WasLongRunning);
+                break;
             }
+
             case InstallSourceType.LocalFile when !string.IsNullOrWhiteSpace(item.LocalPath):
             {
+                var workingDir = Path.GetDirectoryName(item.LocalPath);
                 if (item.LocalPath.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
                 {
-                    var (code, _, err) = SystemCommandHelper.RunProcess("msiexec.exe", $"/i \"{item.LocalPath}\" {item.SilentArgs}", 300_000);
-                    return code == 0 || code == 3010 ? (true, "Installed (MSI).") : (false, $"MSI exit {code}: {err}");
+                    var msiArgs = string.IsNullOrWhiteSpace(item.SilentArgs) ? "/qn /norestart" : item.SilentArgs;
+                    var res = await _commandRunner.RunAsync(
+                        new ProcessRunRequest(
+                            "msiexec.exe",
+                            $"/i \"{item.LocalPath}\" {msiArgs}",
+                            TimeoutMs: null,
+                            UseShellExecute: false,
+                            CreateNoWindow: true,
+                            WorkingDirectory: workingDir),
+                        progress,
+                        ct).ConfigureAwait(false);
+
+                    var status = res.ToExecutionStatus();
+                    result = new OperationResult(
+                        status,
+                        status switch
+                        {
+                            ExecutionStatus.Success => "Installed (MSI).",
+                            ExecutionStatus.RebootRequired => "Installed (MSI, reboot required).",
+                            ExecutionStatus.Cancelled => "MSI installation cancelled.",
+                            _ => $"MSI exit {res.ExitCode}: {res.Error}".Trim()
+                        },
+                        res.ExitCode,
+                        res.WasLongRunning);
                 }
                 else
                 {
-                    var (code, _, err) = SystemCommandHelper.RunProcess(item.LocalPath, item.SilentArgs, 300_000);
-                    return code == 0 || code == 3010 ? (true, "Installed (EXE).") : (false, $"EXE exit {code}: {err}");
+                    if (!item.HasKnownSilentArgs && unattendedCliMode)
+                    {
+                        result = new OperationResult(
+                            ExecutionStatus.Skipped,
+                            $"Skipped interactive installer '{item.Name}' in unattended CLI mode.");
+                        break;
+                    }
+
+                    var req = item.HasKnownSilentArgs
+                        ? new ProcessRunRequest(
+                            item.LocalPath,
+                            item.SilentArgs,
+                            TimeoutMs: null,
+                            UseShellExecute: false,
+                            CreateNoWindow: true,
+                            WorkingDirectory: workingDir)
+                        : new ProcessRunRequest(
+                            item.LocalPath,
+                            item.SilentArgs,
+                            TimeoutMs: null,
+                            UseShellExecute: true,
+                            CreateNoWindow: false,
+                            WorkingDirectory: workingDir);
+
+                    var res = await _commandRunner.RunAsync(req, progress, ct).ConfigureAwait(false);
+                    var status = res.ToExecutionStatus();
+                    result = new OperationResult(
+                        status,
+                        status switch
+                        {
+                            ExecutionStatus.Success => item.HasKnownSilentArgs ? "Installed (EXE)." : "Installed (Interactive EXE).",
+                            ExecutionStatus.RebootRequired => "Installed (EXE, reboot required).",
+                            ExecutionStatus.Cancelled => "EXE installation cancelled.",
+                            _ => $"EXE exit {res.ExitCode}: {res.Error}".Trim()
+                        },
+                        res.ExitCode,
+                        res.WasLongRunning);
                 }
+                break;
             }
+
             case InstallSourceType.Winget when !string.IsNullOrWhiteSpace(item.WingetId):
             {
-                var (code, output, err) = SystemCommandHelper.RunProcess(
-                    "winget.exe",
-                    $"install --id {item.WingetId} --exact --silent --accept-package-agreements --accept-source-agreements",
-                    300_000);
-                return code == 0 ? (true, "Installed via Winget.") : (false, $"Winget exit {code}: {err} {output}");
+                var res = await _commandRunner.RunAsync(
+                    new ProcessRunRequest(
+                        "winget.exe",
+                        $"install --id {item.WingetId} --exact --silent --accept-package-agreements --accept-source-agreements",
+                        TimeoutMs: null),
+                    progress,
+                    ct).ConfigureAwait(false);
+
+                var status = res.ToExecutionStatus();
+                result = new OperationResult(
+                    status,
+                    status switch
+                    {
+                        ExecutionStatus.Success => "Installed via Winget.",
+                        ExecutionStatus.RebootRequired => "Installed via Winget (reboot required).",
+                        ExecutionStatus.Cancelled => "Winget installation cancelled.",
+                        _ => $"Winget exit {res.ExitCode}: {res.Error} {res.Output}".Trim()
+                    },
+                    res.ExitCode,
+                    res.WasLongRunning);
+                break;
             }
+
             default:
-                return (false, "Unsupported install source.");
+                result = new OperationResult(ExecutionStatus.Failed, "Unsupported install source.", -1);
+                break;
         }
+
+        ApplyStatusToItem(item, result);
+        return result;
     }
+
+    private static void ApplyStatusToItem(AppInstallItem item, OperationResult result)
+    {
+        item.LastStatus = result.Status;
+        item.StatusMessage = result.Message;
+        item.Status = result.Status switch
+        {
+            ExecutionStatus.Success => "Installed",
+            ExecutionStatus.RebootRequired => "Reboot Required",
+            ExecutionStatus.Skipped => "Skipped",
+            ExecutionStatus.Cancelled => "Cancelled",
+            _ => "Failed"
+        };
+    }
+
+    private static Dictionary<string, ManifestEntry> LoadManifest(string appsDir)
+    {
+        var map = new Dictionary<string, ManifestEntry>(StringComparer.OrdinalIgnoreCase);
+        var manifestPath = Path.Combine(appsDir, "apps_manifest.json");
+        if (!File.Exists(manifestPath))
+            return map;
+
+        try
+        {
+            var json = File.ReadAllText(manifestPath);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return map;
+
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                var key = NormalizeManifestKey(prop.Name);
+                if (string.IsNullOrWhiteSpace(key)) continue;
+
+                if (prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    var args = prop.Value.GetString() ?? string.Empty;
+                    map[key] = new ManifestEntry(args, Interactive: false);
+                }
+                else if (prop.Value.ValueKind == JsonValueKind.Object)
+                {
+                    string args = string.Empty;
+                    bool interactive = false;
+
+                    foreach (var child in prop.Value.EnumerateObject())
+                    {
+                        if (string.Equals(child.Name, "silentArgs", StringComparison.OrdinalIgnoreCase) &&
+                            child.Value.ValueKind == JsonValueKind.String)
+                        {
+                            args = child.Value.GetString() ?? string.Empty;
+                        }
+                        else if (string.Equals(child.Name, "interactive", StringComparison.OrdinalIgnoreCase) &&
+                                 child.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                        {
+                            interactive = child.Value.GetBoolean();
+                        }
+                    }
+
+                    map[key] = new ManifestEntry(args, interactive);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore invalid manifest JSON
+        }
+
+        return map;
+    }
+
+    private static ManifestEntry? FindManifestEntry(
+        Dictionary<string, ManifestEntry> manifest,
+        string rootDir,
+        string fullFilePath)
+    {
+        if (manifest.Count == 0) return null;
+
+        try
+        {
+            var rel = NormalizeManifestKey(Path.GetRelativePath(rootDir, fullFilePath));
+            if (manifest.TryGetValue(rel, out var byRel))
+                return byRel;
+        }
+        catch
+        {
+            // Ignore invalid relative path
+        }
+
+        var fileName = Path.GetFileName(fullFilePath);
+        return manifest.TryGetValue(fileName, out var byName) ? byName : null;
+    }
+
+    private static string NormalizeManifestKey(string key) =>
+        key.Trim().Replace('\\', '/').TrimStart('/');
 }

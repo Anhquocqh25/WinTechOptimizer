@@ -1,4 +1,3 @@
-using System.IO;
 using System.Management;
 using Microsoft.Win32;
 using WinTechOptimizer.Models;
@@ -10,6 +9,20 @@ public static class SystemInfoService
     public static SystemDashboardInfo Collect()
     {
         var info = new SystemDashboardInfo();
+        var env = SystemCommandHelper.Environment;
+        var caps = env.GetSystemCapabilities();
+
+        info.SystemDriveLetter = caps.SystemDriveLetter;
+        info.IsMultiBoot = caps.Installations.Count > 1;
+        info.InstallationsSummary = caps.Installations.Count > 0
+            ? string.Join(", ", caps.Installations.Select(i => i.IsCurrentOs
+                ? $"{i.DriveLetter}:\\Windows (Active)"
+                : $"{i.DriveLetter}:\\Windows"))
+            : $"{caps.SystemDriveLetter}:\\Windows (Active)";
+        if (caps.OsBuildNumber > 0)
+            info.OsBuild = caps.OsBuildNumber.ToString();
+        if (caps.GpuNames.Count > 0)
+            info.GpuName = string.Join(" | ", caps.GpuNames);
 
         try
         {
@@ -17,7 +30,7 @@ public static class SystemInfoService
             foreach (ManagementObject obj in osSearcher.Get())
             {
                 info.OsName = obj["Caption"]?.ToString()?.Trim() ?? "Windows";
-                info.OsBuild = obj["BuildNumber"]?.ToString() ?? "Unknown";
+                info.OsBuild = obj["BuildNumber"]?.ToString() ?? info.OsBuild;
                 info.Architecture = obj["OSArchitecture"]?.ToString() ?? "x64";
                 if (obj["LastBootUpTime"] is string rawBoot)
                 {
@@ -57,14 +70,17 @@ public static class SystemInfoService
 
         try
         {
-            var gpus = new List<string>();
-            using var gpuSearcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
-            foreach (ManagementObject obj in gpuSearcher.Get())
+            if (info.GpuName == "Unknown")
             {
-                var name = obj["Name"]?.ToString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(name)) gpus.Add(name);
+                var gpus = new List<string>();
+                using var gpuSearcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
+                foreach (ManagementObject obj in gpuSearcher.Get())
+                {
+                    var name = obj["Name"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(name)) gpus.Add(name);
+                }
+                if (gpus.Count > 0) info.GpuName = string.Join(" | ", gpus);
             }
-            if (gpus.Count > 0) info.GpuName = string.Join(" | ", gpus);
         }
         catch { }
 
@@ -81,13 +97,13 @@ public static class SystemInfoService
 
         try
         {
-            var cDrive = new DriveInfo("C");
-            if (cDrive.IsReady && cDrive.TotalSize > 0)
+            var space = env.GetDriveSpace(caps.SystemDriveLetter);
+            if (space is not null && space.TotalBytes > 0)
             {
-                var freeGb = Math.Round(cDrive.AvailableFreeSpace / (1024.0 * 1024 * 1024), 1);
-                var totalGb = Math.Round(cDrive.TotalSize / (1024.0 * 1024 * 1024), 1);
-                info.DriveCUsedPercent = Math.Round(((cDrive.TotalSize - cDrive.AvailableFreeSpace) / (double)cDrive.TotalSize) * 100.0, 1);
-                info.SystemDriveSummary = $"C:\\ Free {freeGb} GB / {totalGb} GB ({info.DriveCUsedPercent}% used)";
+                var freeGb = Math.Round(space.AvailableFreeBytes / (1024.0 * 1024 * 1024), 1);
+                var totalGb = Math.Round(space.TotalBytes / (1024.0 * 1024 * 1024), 1);
+                info.DriveCUsedPercent = Math.Round(((space.TotalBytes - space.AvailableFreeBytes) / (double)space.TotalBytes) * 100.0, 1);
+                info.SystemDriveSummary = $"{space.DriveLetter}:\\ Free {freeGb} GB / {totalGb} GB ({info.DriveCUsedPercent}% used)";
             }
         }
         catch { }
@@ -109,8 +125,14 @@ public static class SystemInfoService
         }
         catch { }
 
-        var defDisabled = SystemCommandHelper.GetRegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows Defender", "DisableAntiSpyware") == 1;
-        info.DefenderStatus = defDisabled ? "Disabled (Policy)" : "Active";
+        try
+        {
+            info.DefenderStatus = DefenderStatusService.GetCurrentStatus().Summary;
+        }
+        catch
+        {
+            info.DefenderStatus = "Unknown";
+        }
 
         var wuDisabled = SystemCommandHelper.IsServiceDisabled("wuauserv") ||
                          SystemCommandHelper.GetRegDword(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoUpdate") == 1;

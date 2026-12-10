@@ -1,0 +1,756 @@
+<Window x:Class="WinTechOptimizer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WinTechOptimizer"
+        Title="WinTech Optimizer v2.1 - Portable Technician Suite"
+        Icon="app.ico"
+        Height="820" Width="1280" MinHeight="680" MinWidth="1060"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgPrimary}" Foreground="{DynamicResource TextPrimary}">
+    <Window.Resources>
+        <local:BoolToAppliedTextConverter x:Key="AppliedTextConv"/>
+        <local:BoolToAppliedBgConverter x:Key="AppliedBgConv"/>
+        <local:BoolToAppliedFgConverter x:Key="AppliedFgConv"/>
+        <local:RiskToBgConverter x:Key="RiskBgConv"/>
+        <local:RiskToFgConverter x:Key="RiskFgConv"/>
+        <local:InverseBoolConverter x:Key="InvBoolConv"/>
+        <local:BoolToVisibilityConverter x:Key="BoolVisConv"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LEFT GROUPED SIDEBAR -->
+        <Border Grid.Column="0" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0" Padding="14">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="4,4,4,14">
+                    <TextBlock Text="WinTech Optimizer" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
+                    <TextBlock Text="{Binding L.AppSubtitle}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Content="Export JSON" Style="{DynamicResource SecondaryBtn}" Click="ExportBtn_Click" Margin="0,0,6,0" FontSize="11.5"/>
+                        <Button Grid.Column="1" x:Name="BtnTheme" Content="🌙" Style="{DynamicResource SecondaryBtn}" Click="ThemeBtn_Click" Width="38" Margin="0,0,6,0" FontSize="12" ToolTip="Light / Dark Mode"/>
+                        <Button Grid.Column="2" Content="{Binding L.LangSwitch}" Style="{DynamicResource SecondaryBtn}" Click="LangBtn_Click" Width="42" FontSize="11.5"/>
+                    </Grid>
+                    <Button Content="Import JSON" Style="{DynamicResource SecondaryBtn}" Click="ImportBtn_Click" Margin="0,0,0,6" FontSize="11.5"/>
+                    <Button Content="Restart Explorer" Style="{DynamicResource SecondaryBtn}" Click="RestartExplorerBtn_Click" FontSize="11.5"/>
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.GroupOverview}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="10,4,0,4"/>
+                        <Button x:Name="BtnNavDashboard" Style="{DynamicResource NavBtnActive}" Click="Nav_Click" Tag="0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavDashboard}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Text="{Binding L.GroupOptimize}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="10,12,0,4"/>
+                        <Button x:Name="BtnNavTweaks" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="1">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE90F;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavTweaks}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavAppx" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="5">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavAppx}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Text="{Binding L.GroupManage}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="10,12,0,4"/>
+                        <Button x:Name="BtnNavStartup" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavStartup}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavTasks" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="7">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE823;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavTasks}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavServices" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="8">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavServices}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavInstaller" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="2">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavInstaller}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Text="{Binding L.GroupSystem}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" Margin="10,12,0,4"/>
+                        <Button x:Name="BtnNavCleanup" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="3">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavCleanup}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavUnattend" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="9">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A5;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavUnattend}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnNavTools" Style="{DynamicResource NavBtn}" Click="Nav_Click" Tag="4">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEC7A;" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding L.NavTools}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- MAIN CONTENT -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- TAB 0: DASHBOARD v2.0 -->
+            <ScrollViewer x:Name="PanelDashboard" Grid.Row="0" Padding="24" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,16">
+                        <TextBlock Text="{Binding L.NavDashboard}" FontSize="22" FontWeight="SemiBold"/>
+                        <Button Content="Refresh" Style="{DynamicResource SecondaryBtn}" HorizontalAlignment="Right" Click="RefreshDashboard_Click"/>
+                    </DockPanel>
+
+                    <!-- 1-Click Auto-Setup Banner -->
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource AccentBlue}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,16">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{Binding L.PresetOffice}" Style="{DynamicResource SecondaryBtn}" Click="AutoSetup_Click" Tag="Office" Margin="0,0,8,0" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                                <Button Content="{Binding L.PresetGaming}" Style="{DynamicResource PrimaryBtn}" Click="AutoSetup_Click" Tag="Gaming" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{Binding L.BtnAutoSetup}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}"/>
+                                <TextBlock Text="Backup Registry + Áp dụng Preset tối ưu + Dọn rác ổ C tự động chỉ với 1 lần bấm." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Driver Warning Banner (visible only if problem devices > 0) -->
+                    <Border Background="{DynamicResource WarningBg}" BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,16" Visibility="{Binding HasDriverIssues, Converter={StaticResource BoolVisConv}}">
+                        <StackPanel>
+                            <TextBlock Foreground="{DynamicResource WarningFg}" FontWeight="Bold" FontSize="13.5">
+                                <Run Text="⚠ Phát hiện "/><Run Text="{Binding Diagnostics.MissingDriverCount}"/><Run Text=" thiết bị thiếu hoặc lỗi Driver (Device Manager)!"/>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Diagnostics.ProblemDevices}" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource WarningFg}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid Columns="3">
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="WINDOWS OS &amp; LICENSE" FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Dashboard.OsName}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,2"/>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"><Run Text="Build: "/><Run Text="{Binding Dashboard.OsBuild}"/> (<Run Text="{Binding Dashboard.Architecture}"/>)</TextBlock>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource AccentBlue}" FontWeight="SemiBold" Margin="0,4,0,0"><Run Text="License: "/><Run Text="{Binding Diagnostics.LicenseStatus}"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="CPU, RAM &amp; BATTERY" FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Dashboard.CpuName}" FontSize="13.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,2"/>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"><Run Text="RAM: "/><Run Text="{Binding Dashboard.RamTotal}"/></TextBlock>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"><Run Text="Battery: "/><Run Text="{Binding Diagnostics.BatteryHealth}"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="STORAGE (C:\) &amp; S.M.A.R.T." FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Dashboard.SystemDriveSummary}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentGreen}" Margin="0,6,0,4"/>
+                                <ProgressBar Value="{Binding Dashboard.DriveCUsedPercent}" Maximum="100" Height="7" Foreground="{DynamicResource AccentBlue}" Margin="0,0,0,6"/>
+                                <TextBlock Text="{Binding Diagnostics.DiskHealthSummary}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="GPU &amp; MAINBOARD" FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Dashboard.GpuName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,2"/>
+                                <TextBlock Text="{Binding Dashboard.Motherboard}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="SECURITY &amp; UPDATE" FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock FontSize="12.5" Margin="0,6,0,2"><Run Text="Defender: "/><Run Text="{Binding Dashboard.DefenderStatus}" FontWeight="SemiBold"/></TextBlock>
+                                <TextBlock FontSize="12.5"><Run Text="Windows Update: "/><Run Text="{Binding Dashboard.WindowsUpdateStatus}" FontWeight="SemiBold"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,10,10">
+                            <StackPanel>
+                                <TextBlock Text="OPTIMIZATION STATUS" FontSize="11" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                                <TextBlock FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}" Margin="0,6,0,2">
+                                    <Run Text="{Binding AppliedCount}"/><Run Text=" / "/><Run Text="{Binding TotalTweaksCount}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}"><Run Text="Tweaks Applied • Uptime: "/><Run Text="{Binding Dashboard.Uptime}"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- TAB 1: 55+ TWEAKS WITH TOGGLE SWITCH -->
+            <Grid x:Name="PanelTweaks" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                    <TextBox Width="240" Padding="10,7" Background="{DynamicResource BgCard}" Foreground="{DynamicResource TextPrimary}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" DockPanel.Dock="Right"/>
+                    <WrapPanel>
+                        <Button Content="{Binding L.CatAll}" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="All" Margin="0,0,6,6"/>
+                        <Button Content="Bloatware (8)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="Bloatware" Margin="0,0,6,6"/>
+                        <Button Content="Telemetry &amp; Ads (9)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="TelemetryAndAds" Margin="0,0,6,6"/>
+                        <Button Content="Services &amp; Tasks (9)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="ServicesAndTasks" Margin="0,0,6,6"/>
+                        <Button Content="Explorer &amp; UI (8)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="ExplorerAndUI" Margin="0,0,6,6"/>
+                        <Button Content="Performance &amp; GPU (14)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="PerformanceAndNetwork" Margin="0,0,6,6"/>
+                        <Button Content="Update &amp; Security (7)" Style="{DynamicResource SecondaryBtn}" Click="CatFilter_Click" Tag="UpdateAndSecurity" Margin="0,0,6,6"/>
+                    </WrapPanel>
+                </DockPanel>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding L.PresetLabel}" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextSecondary}" FontWeight="SemiBold"/>
+                    <Button Content="{Binding L.PresetOffice}" Style="{DynamicResource SecondaryBtn}" Click="Preset_Click" Tag="Office" Margin="0,0,8,0"/>
+                    <Button Content="{Binding L.PresetGaming}" Style="{DynamicResource SecondaryBtn}" Click="Preset_Click" Tag="Gaming" Margin="0,0,8,0"/>
+                    <Button Content="{Binding L.PresetMax}" Style="{DynamicResource SecondaryBtn}" Click="Preset_Click" Tag="Max" Margin="0,0,8,0"/>
+                    <Button Content="{Binding L.PresetClear}" Style="{DynamicResource SecondaryBtn}" Click="Preset_Click" Tag="Clear"/>
+                </StackPanel>
+
+                <ListBox Grid.Row="2" ItemsSource="{Binding FilteredTweaks}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,11">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"/>
+                                            <Border Background="{Binding Risk, Converter={StaticResource RiskBgConv}}" CornerRadius="4" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Risk}" FontSize="10.5" Foreground="{Binding Risk, Converter={StaticResource RiskFgConv}}" FontWeight="SemiBold"/>
+                                            </Border>
+                                            <Border Background="{Binding IsApplied, Converter={StaticResource AppliedBgConv}}" CornerRadius="4" Padding="7,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding IsApplied, Converter={StaticResource AppliedTextConv}}" FontSize="10.5" Foreground="{Binding IsApplied, Converter={StaticResource AppliedFgConv}}" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DisplayDescription}" FontSize="12" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        <Border Background="{DynamicResource WarningBg}" BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,7,0,0" Visibility="{Binding HasWarning, Converter={StaticResource BoolVisConv}}">
+                                            <TextBlock Text="{Binding DisplayWarning}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource WarningFg}" TextWrapping="Wrap"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="2" Style="{DynamicResource Win11ToggleSwitch}" IsChecked="{Binding IsApplied, Mode=OneWay}" Click="ToggleSwitchTweak_Click" Tag="{Binding}" Margin="14,0,0,0"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <Button Content="{Binding L.BtnRevertSelected}" Style="{DynamicResource DangerBtn}" Click="RevertSelected_Click" Margin="0,0,10,0" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                    <Button Content="{Binding L.BtnApplySelected}" Style="{DynamicResource PrimaryBtn}" Click="ApplySelected_Click" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- TAB 5: APPX DEBLOATER -->
+            <Grid x:Name="PanelAppx" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavAppx}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Quét ứng dụng UWP đang cài (đã lọc bảo vệ Store, Winget và framework hệ thống)." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Chọn nhanh Safe" Style="{DynamicResource SecondaryBtn}" Click="SelectSafeAppx_Click" Margin="0,0,8,0"/>
+                        <Button Content="Quét lại AppX" Style="{DynamicResource SecondaryBtn}" Click="ScanAppx_Click"/>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding AppxPackages}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                            <Border Background="{DynamicResource AccentBlueSoft}" CornerRadius="4" Padding="7,2" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding SafetyLevel}" FontSize="10.5" Foreground="{DynamicResource AccentBlue}" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding PackageFullName}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Version}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="12"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button Grid.Row="2" Content="Gỡ các gói AppX đã chọn" Style="{DynamicResource DangerBtn}" HorizontalAlignment="Right" Margin="0,12,0,0" Click="RemoveAppx_Click" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+            </Grid>
+
+            <!-- TAB 6: STARTUP MANAGER -->
+            <Grid x:Name="PanelStartup" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavStartup}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Quản lý ứng dụng khởi động cùng Windows từ Registry và Startup Folder." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <Button Content="Quét lại Startup" Style="{DynamicResource SecondaryBtn}" HorizontalAlignment="Right" Click="ScanStartup_Click"/>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding StartupEntries}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                            <Border Background="{DynamicResource AccentBlueSoft}" CornerRadius="4" Padding="7,2" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding Location}" FontSize="10.5" Foreground="{DynamicResource AccentBlue}" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Command}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{DynamicResource Win11ToggleSwitch}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="ToggleStartup_Click" Tag="{Binding}" Margin="12,0,0,0"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <!-- TAB 7: SCHEDULED TASKS -->
+            <Grid x:Name="PanelTasks" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavTasks}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Kiểm tra và bật/tắt các tác vụ chạy ngầm định kỳ." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBox Width="220" Padding="8,6" Background="{DynamicResource BgCard}" Foreground="{DynamicResource TextPrimary}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Text="{Binding TaskSearchQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                        <Button Content="Quét lại Tasks" Style="{DynamicResource SecondaryBtn}" Click="ScanTasks_Click"/>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding FilteredScheduledTasks}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding TaskName}" FontWeight="SemiBold" FontSize="13.5"/>
+                                        <TextBlock Text="{Binding TaskPath}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding State}" Foreground="{DynamicResource AccentBlue}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="12"/>
+                                        <Button Content="Bật / Tắt" Style="{DynamicResource SecondaryBtn}" Padding="10,4" FontSize="11.5" Click="ToggleTask_Click" Tag="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <!-- TAB 8: WINDOWS SERVICES MANAGER -->
+            <Grid x:Name="PanelServices" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavServices}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Quản lý nhanh Windows Services (Start/Stop &amp; Automatic/Manual/Disabled)." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBox Width="220" Padding="8,6" Background="{DynamicResource BgCard}" Foreground="{DynamicResource TextPrimary}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Text="{Binding ServiceSearchQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+                        <Button Content="Quét lại Services" Style="{DynamicResource SecondaryBtn}" Click="ScanServices_Click"/>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding FilteredServices}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13.5"/>
+                                        <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0">
+                                            <Run Text="{Binding Name}"/> • <Run Text="{Binding Status}" FontWeight="SemiBold"/> (<Run Text="{Binding StartType}"/>)
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Start/Stop" Style="{DynamicResource SecondaryBtn}" Padding="8,4" FontSize="11" Click="SvcToggleRun_Click" Tag="{Binding}" Margin="0,0,6,0"/>
+                                        <Button Content="Auto" Style="{DynamicResource SecondaryBtn}" Padding="8,4" FontSize="11" Click="SvcSetType_Click" Tag="Automatic" CommandParameter="{Binding}" Margin="0,0,4,0"/>
+                                        <Button Content="Manual" Style="{DynamicResource SecondaryBtn}" Padding="8,4" FontSize="11" Click="SvcSetType_Click" Tag="Manual" CommandParameter="{Binding}" Margin="0,0,4,0"/>
+                                        <Button Content="Disable" Style="{DynamicResource DangerBtn}" Padding="8,4" FontSize="11" Click="SvcSetType_Click" Tag="Disabled" CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <!-- TAB 2: HYBRID INSTALLER -->
+            <Grid x:Name="PanelInstaller" Grid.Row="0" Visibility="Collapsed" Margin="22">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavInstaller}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Quét thư mục Apps/, Drivers/ và Drivers/Network/ cạnh file EXE để cài offline (kể cả khi chưa có mạng), kết hợp kho Winget online." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Cài Driver Mạng Offline (LAN + Wi-Fi)" Style="{DynamicResource PrimaryBtn}" Click="InstallNetDrivers_Click" Margin="0,0,8,0" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                        <Button Content="Quét lại USB (Apps/ &amp; Drivers/)" Style="{DynamicResource SecondaryBtn}" Click="RescanUsb_Click"/>
+                    </StackPanel>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding InstallItems}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,11">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                            <Border Background="{DynamicResource AccentBlueSoft}" CornerRadius="4" Padding="7,2" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource AccentBlue}" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DescriptionVi}" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Status}" VerticalAlignment="Center" Foreground="{DynamicResource AccentGreen}" FontWeight="SemiBold" FontSize="12"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button Grid.Row="2" Content="{Binding L.BtnInstallSelected}" Style="{DynamicResource PrimaryBtn}" HorizontalAlignment="Right" Margin="0,12,0,0" Click="InstallSelected_Click" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+            </Grid>
+
+            <!-- TAB 3: DISK CLEANUP -->
+            <Grid x:Name="PanelCleanup" Grid.Row="0" Visibility="Collapsed" Margin="24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="{Binding L.NavCleanup}" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0">
+                            <Run Text="Ước lượng có thể giải phóng: "/><Run Text="{Binding EstimatedCleanupText, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource AccentGreen}"/>
+                        </TextBlock>
+                    </StackPanel>
+                    <Button Content="{Binding L.BtnScanJunk}" Style="{DynamicResource SecondaryBtn}" HorizontalAlignment="Right" Click="ScanCleanup_Click"/>
+                </DockPanel>
+                <ListBox Grid.Row="1" ItemsSource="{Binding CleanupTargets}" Background="Transparent" BorderThickness="0">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding TitleVi}" FontWeight="SemiBold" FontSize="13.5"/>
+                                        <TextBlock Text="{Binding DescriptionVi}" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding SizeFormatted}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentBlue}" FontSize="13"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,10">
+                        <StackPanel>
+                            <CheckBox Content="Chạy DISM /StartComponentCleanup /ResetBase (Xóa file WinSxS cũ)" IsChecked="{Binding CleanupResetBase}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,8" FontSize="13"/>
+                            <CheckBox Content="Bật CompactOS (Nén file hệ thống Windows tiết kiệm thêm ~2-4 GB — chạy mất vài phút)" IsChecked="{Binding CleanupCompactOs}" Foreground="{DynamicResource TextPrimary}" FontSize="13"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource LogBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock Text="{Binding CleanupProgressPercent, StringFormat={}{0}%}" FontWeight="Bold" Foreground="{DynamicResource AccentBlue}" DockPanel.Dock="Right"/>
+                                <TextBlock Text="{Binding CleanupProgressText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
+                            </DockPanel>
+                            <ProgressBar Value="{Binding CleanupProgressPercent}" Maximum="100" Height="8" Foreground="{DynamicResource AccentBlue}" Margin="0,0,0,8"/>
+                            <TextBox Text="{Binding CleanupLiveLog, Mode=OneWay}" IsReadOnly="True" Height="72" Background="Transparent" Foreground="{DynamicResource LogFg}" BorderThickness="0" FontFamily="Consolas" FontSize="11.5" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Button Content="{Binding L.BtnRunCleanup}" Style="{DynamicResource PrimaryBtn}" HorizontalAlignment="Right" Click="RunCleanup_Click" IsEnabled="{Binding IsBusy, Converter={StaticResource InvBoolConv}}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- TAB 9: AUTOUNATTEND.XML GENERATOR -->
+            <Grid x:Name="PanelUnattend" Grid.Row="0" Visibility="Collapsed" Margin="24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                    <TextBlock Text="{Binding L.NavUnattend}" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock Text="Tạo file autounattend.xml chép vào thư mục gốc USB cài Windows để tự động cấu hình ngay khi cài." FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,14,0">
+                        <StackPanel>
+                            <CheckBox Content="Bypass TPM 2.0, Secure Boot, RAM 4GB (LabConfig)" IsChecked="{Binding Unattend.BypassTpmAndRequirements}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10" Click="UnattendOption_Click"/>
+                            <CheckBox Content="Bypass tài khoản Microsoft (BypassNRO)" IsChecked="{Binding Unattend.BypassMicrosoftAccount}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10" Click="UnattendOption_Click"/>
+                            <CheckBox Content="Tắt tự động mã hóa BitLocker Device Encryption" IsChecked="{Binding Unattend.DisableBitLockerAutoEncrypt}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10" Click="UnattendOption_Click"/>
+                            <CheckBox Content="Tạo sẵn tài khoản Local Admin &amp; AutoLogon" IsChecked="{Binding Unattend.CreateLocalUser}" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10" Click="UnattendOption_Click"/>
+                            <TextBlock Text="Tên tài khoản Local:" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,4"/>
+                            <TextBox Text="{Binding Unattend.LocalUsername, UpdateSourceTrigger=PropertyChanged}" Padding="8,6" Background="{DynamicResource BgPrimary}" Foreground="{DynamicResource TextPrimary}" BorderBrush="{DynamicResource BorderSubtle}" Margin="0,0,0,12" TextChanged="UnattendText_Changed"/>
+                            <CheckBox Content="Tự mở WinTechOptimizer.exe từ USB lần đầu vào Win" IsChecked="{Binding Unattend.AutoRunOptimizerOnFirstBoot}" Foreground="{DynamicResource TextPrimary}" Click="UnattendOption_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource LogBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <TextBox Text="{Binding UnattendPreview, Mode=OneWay}" IsReadOnly="True" Background="Transparent" Foreground="{DynamicResource LogFg}" BorderThickness="0" FontFamily="Consolas" FontSize="11.5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                    </Border>
+                </Grid>
+                <Button Grid.Row="2" Content="{Binding L.BtnGenerateUnattend}" Style="{DynamicResource PrimaryBtn}" HorizontalAlignment="Right" Margin="0,12,0,0" Click="ExportUnattend_Click"/>
+            </Grid>
+
+            <!-- TAB 4: TECHNICIAN TOOLS & QUICK DNS -->
+            <ScrollViewer x:Name="PanelTools" Grid.Row="0" Visibility="Collapsed" Padding="24">
+                <StackPanel>
+                    <TextBlock Text="{Binding L.NavTools}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+                    <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,18">
+                        <StackPanel>
+                            <TextBlock Text="Đổi DNS Nhanh (1-Click cho Card mạng đang kết nối)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <WrapPanel>
+                                <Button Content="Cloudflare (1.1.1.1)" Style="{DynamicResource SecondaryBtn}" Click="SetDns_Click" Tag="CF" Margin="0,0,8,0"/>
+                                <Button Content="Google (8.8.8.8)" Style="{DynamicResource SecondaryBtn}" Click="SetDns_Click" Tag="GG" Margin="0,0,8,0"/>
+                                <Button Content="AdGuard (Chặn QC)" Style="{DynamicResource SecondaryBtn}" Click="SetDns_Click" Tag="AG" Margin="0,0,8,0"/>
+                                <Button Content="Mặc định (DHCP)" Style="{DynamicResource SecondaryBtn}" Click="SetDns_Click" Tag="DHCP"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid Columns="3">
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="ToolSfc_Click">
+                            <StackPanel>
+                                <TextBlock Text="Chạy SFC /SCANNOW" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Quét và tự động sửa các file hệ thống Windows bị lỗi hoặc hỏng." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="ToolDism_Click">
+                            <StackPanel>
+                                <TextBlock Text="Chạy DISM /RestoreHealth" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Sửa chữa Windows Component Store khi SFC không tự sửa được." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,0,10" Padding="14" HorizontalContentAlignment="Left" Click="ToolNetReset_Click">
+                            <StackPanel>
+                                <TextBlock Text="Reset Network &amp; Flush DNS" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Xóa cache DNS và đặt lại Winsock/IP khi mạng bị chấm than vàng." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="ToolBackup_Click">
+                            <StackPanel>
+                                <TextBlock Text="Tạo Restore Point + Backup Reg" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Lưu điểm khôi phục hệ thống và sao lưu Registry trước khi tinh chỉnh." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="devmgmt.msc">
+                            <StackPanel>
+                                <TextBlock Text="Device Manager (devmgmt.msc)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Kiểm tra phần cứng và các thiết bị đang thiếu/lỗi Driver." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,0,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="diskmgmt.msc">
+                            <StackPanel>
+                                <TextBlock Text="Disk Management (diskmgmt.msc)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Chia, gộp, đổi tên ký tự ổ đĩa và kiểm tra phân vùng." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="services.msc">
+                            <StackPanel>
+                                <TextBlock Text="Services (services.msc)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Mở trình quản lý dịch vụ Windows gốc của hệ thống." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="regedit.exe">
+                            <StackPanel>
+                                <TextBlock Text="Registry Editor (regedit)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Chỉnh sửa trực tiếp cơ sở dữ liệu cấu hình Windows Registry." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,0,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="gpedit.msc">
+                            <StackPanel>
+                                <TextBlock Text="Group Policy (gpedit.msc)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Cấu hình chính sách hệ thống (khả dụng trên bản Pro/Enterprise)." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="ncpa.cpl">
+                            <StackPanel>
+                                <TextBlock Text="Network Connections (ncpa.cpl)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Xem trạng thái card mạng LAN/Wi-Fi và đặt IP tĩnh/DNS thủ công." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,10,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="appwiz.cpl">
+                            <StackPanel>
+                                <TextBlock Text="Programs &amp; Features (appwiz.cpl)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Gỡ cài đặt phần mềm truyền thống kiểu Control Panel cổ điển." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{DynamicResource SecondaryBtn}" Margin="0,0,0,10" Padding="14" HorizontalContentAlignment="Left" Click="LaunchTool_Click" Tag="cmd.exe">
+                            <StackPanel>
+                                <TextBlock Text="Command Prompt (Admin)" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Mở cửa sổ dòng lệnh CMD với quyền Administrator cao nhất." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- LOG DRAWER -->
+            <Border x:Name="LogDrawer" Grid.Row="1" Background="{DynamicResource LogBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Height="130" Visibility="Collapsed" Padding="12">
+                <TextBox Text="{Binding LogOutput, Mode=OneWay}" IsReadOnly="True" Background="Transparent" Foreground="{DynamicResource LogFg}" BorderThickness="0" FontFamily="Consolas" FontSize="11.5" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- STATUS BAR -->
+            <Border Grid.Row="2" Background="{DynamicResource BgSidebar}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="14,8">
+                <DockPanel>
+                    <Button Content="Logs" Style="{DynamicResource SecondaryBtn}" Padding="10,3" FontSize="11.5" DockPanel.Dock="Right" Click="ToggleLogs_Click"/>
+                    <ProgressBar IsIndeterminate="True" Width="110" Height="6" Margin="0,0,12,0" DockPanel.Dock="Right" Visibility="{Binding IsBusy, Converter={StaticResource BoolVisConv}}"/>
+                    <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" FontSize="12"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

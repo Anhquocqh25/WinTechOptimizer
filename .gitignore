@@ -1,0 +1,10 @@
+# Build artifacts & published EXEs (too large for git; upload EXEs to GitHub Releases)
+**/bin/
+**/obj/
+publish/
+publish_v2/
+publish_v2.1/
+Backups/
+.vs/
+*.user
+*.suo

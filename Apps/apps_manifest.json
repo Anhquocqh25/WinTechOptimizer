@@ -1,0 +1,7 @@
+{
+  "7z-x64.exe": "/S",
+  "WinRAR.exe": "/S",
+  "EVKey.exe": "/VERYSILENT /NORESTART",
+  "Unikey.exe": "/S",
+  "OfficeSetup.exe": "/configure configuration.xml"
+}
